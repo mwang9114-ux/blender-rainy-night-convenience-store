@@ -429,6 +429,48 @@ def generate_product_atlas(out_path: str) -> str:
     return out_path
 
 
+def generate_neighbor_shop_signs(out_dir: str) -> Dict[str, str]:
+    """Generate realistic aged closed-shop fascia signs for adjacent block buildings."""
+    out: Dict[str, str] = {}
+
+    # 1. East Neighbor Shop 1: Hardware & Plumbing (老周五金水电 — closed at night)
+    s1 = Image.new("RGB", (1280, 320), (36, 62, 104))
+    d = ImageDraw.Draw(s1)
+    d.rectangle([0, 0, 1280, 26], fill=(168, 52, 42))
+    d.rectangle([0, 294, 1280, 320], fill=(168, 52, 42))
+    d.text((64, 58), "老周五金建材 · 水电维修", fill=(230, 224, 206), font=_load_font(FONT_SANS_BOLD, 92))
+    d.text((70, 186), "管件阀门 · 开关插座 · 电动工具 · 电话 8821-4093", fill=(198, 206, 214), font=_load_font(FONT_SANS_BOLD, 42))
+    s1 = _add_paper_and_aging(s1, seed=701, fade=0.35, yellowing=0.14, drip_strength=0.40).convert("RGB")
+    out["sign_neighbor_hardware"] = os.path.join(out_dir, "sign_neighbor_hardware.png")
+    s1.save(out["sign_neighbor_hardware"])
+
+    # 2. East Neighbor Shop 2: Community Pharmacy (康民大药房 — dim green pharmacy sign)
+    s2 = Image.new("RGB", (1280, 320), (222, 228, 218))
+    d = ImageDraw.Draw(s2)
+    d.rectangle([0, 0, 1280, 48], fill=(28, 118, 72))
+    d.rectangle([0, 272, 1280, 320], fill=(28, 118, 72))
+    # Green pharmacy cross icon
+    d.rectangle([92, 92, 152, 228], fill=(28, 126, 74))
+    d.rectangle([54, 130, 190, 190], fill=(28, 126, 74))
+    d.text((238, 68), "康民大药房", fill=(24, 96, 58), font=_load_font(FONT_SANS_BOLD, 104))
+    d.text((244, 196), "医保定点 · 中西成药 · 营业 08:00-22:00", fill=(58, 72, 64), font=_load_font(FONT_SANS_BOLD, 38))
+    s2 = _add_paper_and_aging(s2, seed=702, fade=0.28, yellowing=0.12, drip_strength=0.32).convert("RGB")
+    out["sign_neighbor_pharmacy"] = os.path.join(out_dir, "sign_neighbor_pharmacy.png")
+    s2.save(out["sign_neighbor_pharmacy"])
+
+    # 3. North Neighbor Side-Street Shop: Neighborhood Barbershop & Noodles (老街理发)
+    s3 = Image.new("RGB", (1280, 320), (142, 46, 42))
+    d = ImageDraw.Draw(s3)
+    d.rectangle([18, 18, 1262, 302], outline=(230, 206, 154), width=6)
+    d.text((88, 56), "老街精剪理发 · 烫染护理", fill=(242, 232, 204), font=_load_font(FONT_SANS_BOLD, 88))
+    d.text((94, 188), "洗剪吹 25元  |  十五年社区老店", fill=(236, 204, 140), font=_load_font(FONT_SERIF_REG, 44))
+    s3 = _add_paper_and_aging(s3, seed=703, fade=0.38, yellowing=0.18, drip_strength=0.42).convert("RGB")
+    out["sign_neighbor_barber"] = os.path.join(out_dir, "sign_neighbor_barber.png")
+    s3.save(out["sign_neighbor_barber"])
+
+    return out
+
+
 def generate_all_textures(textures_dir: str) -> Dict[str, str]:
     """Generate all scene textures into textures_dir and return a path registry."""
     os.makedirs(textures_dir, exist_ok=True)
@@ -446,6 +488,7 @@ def generate_all_textures(textures_dir: str) -> Dict[str, str]:
         os.path.join(textures_dir, "product_labels_atlas.png")
     )
     registry.update(generate_posters(textures_dir))
+    registry.update(generate_neighbor_shop_signs(textures_dir))
     return registry
 
 

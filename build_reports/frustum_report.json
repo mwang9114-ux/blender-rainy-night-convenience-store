@@ -9,9 +9,9 @@
     1280,
     720
   ],
-  "zones_evaluated": 112,
-  "zones_built": 107,
-  "zones_culled_out_of_view": 5,
+  "zones_evaluated": 106,
+  "zones_built": 102,
+  "zones_culled_out_of_view": 4,
   "zones": [
     {
       "zone": "CrosswalkFront_0",
@@ -1760,120 +1760,6 @@
       "first_frame": 1,
       "last_frame": 120,
       "detail_allocated": true
-    },
-    {
-      "zone": "Neighbor_NorthBlock",
-      "bounds_min": [
-        2.6,
-        11.2,
-        0.15
-      ],
-      "bounds_max": [
-        14.0,
-        21.2,
-        12.5
-      ],
-      "status": "HERO_IN_FRUSTUM",
-      "direct_visible_frames": 120,
-      "reflection_only_frames": 0,
-      "first_frame": 1,
-      "last_frame": 120,
-      "detail_allocated": true
-    },
-    {
-      "zone": "Neighbor_EastBlock",
-      "bounds_min": [
-        14.0,
-        2.8,
-        0.15
-      ],
-      "bounds_max": [
-        26.0,
-        11.2,
-        11.5
-      ],
-      "status": "HERO_IN_FRUSTUM",
-      "direct_visible_frames": 120,
-      "reflection_only_frames": 0,
-      "first_frame": 1,
-      "last_frame": 120,
-      "detail_allocated": true
-    },
-    {
-      "zone": "Distant_WestBlock",
-      "bounds_min": [
-        -18.0,
-        3.0,
-        0.15
-      ],
-      "bounds_max": [
-        -6.2,
-        24.0,
-        15.0
-      ],
-      "status": "HERO_IN_FRUSTUM",
-      "direct_visible_frames": 49,
-      "reflection_only_frames": 0,
-      "first_frame": 1,
-      "last_frame": 49,
-      "detail_allocated": true
-    },
-    {
-      "zone": "Distant_NorthSkyline",
-      "bounds_min": [
-        -16.0,
-        22.0,
-        0.0
-      ],
-      "bounds_max": [
-        16.0,
-        42.0,
-        18.0
-      ],
-      "status": "HERO_IN_FRUSTUM",
-      "direct_visible_frames": 120,
-      "reflection_only_frames": 0,
-      "first_frame": 1,
-      "last_frame": 120,
-      "detail_allocated": true
-    },
-    {
-      "zone": "Distant_EastSkyline",
-      "bounds_min": [
-        26.0,
-        2.5,
-        0.0
-      ],
-      "bounds_max": [
-        42.0,
-        18.0,
-        16.0
-      ],
-      "status": "HERO_IN_FRUSTUM",
-      "direct_visible_frames": 120,
-      "reflection_only_frames": 0,
-      "first_frame": 1,
-      "last_frame": 120,
-      "detail_allocated": true
-    },
-    {
-      "zone": "Distant_FarLeftBlock",
-      "bounds_min": [
-        -32.0,
-        -2.0,
-        0.0
-      ],
-      "bounds_max": [
-        -16.0,
-        18.0,
-        14.0
-      ],
-      "status": "CULLED_OUT_OF_VIEW",
-      "direct_visible_frames": 0,
-      "reflection_only_frames": 0,
-      "first_frame": null,
-      "last_frame": null,
-      "detail_allocated": false
     },
     {
       "zone": "Gondola_Aisle_1",

@@ -12,6 +12,7 @@ Lighting Hierarchy (strictly calibrated to illuminate rather than dazzle):
 """
 
 import math
+import os
 import random
 from typing import Dict, List, Tuple
 
@@ -210,11 +211,11 @@ def setup_overcast_night_world(scene: bpy.types.Scene) -> None:
 
     ramp_cloud = nt.nodes.new("ShaderNodeValToRGB")
     ramp_cloud.location = (160, 0)
-    # Dark rainy cloud belly -> subtle sodium-polluted slate-blue urban cloud bounce
-    ramp_cloud.color_ramp.elements[0].position = 0.25
-    ramp_cloud.color_ramp.elements[0].color = (0.045, 0.068, 0.105, 1.0)
-    ramp_cloud.color_ramp.elements[1].position = 0.78
-    ramp_cloud.color_ramp.elements[1].color = (0.115, 0.148, 0.195, 1.0)
+    # Deep moody slate-blue storm clouds -> subtle misty urban skyglow bounce
+    ramp_cloud.color_ramp.elements[0].position = 0.24
+    ramp_cloud.color_ramp.elements[0].color = (0.060, 0.095, 0.152, 1.0)
+    ramp_cloud.color_ramp.elements[1].position = 0.76
+    ramp_cloud.color_ramp.elements[1].color = (0.145, 0.195, 0.268, 1.0)
     nt.links.new(n_clouds.outputs["Fac"], ramp_cloud.inputs["Fac"])
 
     nt.links.new(ramp_cloud.outputs["Color"], bg.inputs["Color"])
@@ -318,106 +319,123 @@ def _build_rain_and_splashes(
     frustum,
 ) -> None:
     """
-    Create physically oriented wind-tilted rain streaks across 3 perspective depth
-    tiers (strictly within the camera frustum!) plus ground splash crowns on wet
-    road puddles, crosswalk, curb, and sidewalk.
+    Create animated wind-angled falling rain sheets (4 cyclic interleaved layers
+    moving continuously along config.RAIN_DIR every frame across 1..120) plus
+    4 cyclic pulsing ground splash crown groups on wet puddles, crosswalk & curb.
     """
     rain_dir = Vector(config.RAIN_DIR).normalized()
-    # Build orthonormal basis around rain_dir
     up_ref = Vector((1.0, 0.0, 0.0)) if abs(rain_dir.x) < 0.9 else Vector((0.0, 1.0, 0.0))
     perp1 = rain_dir.cross(up_ref).normalized()
     perp2 = rain_dir.cross(perp1).normalized()
 
     rng = random.Random(9001)
-    bm_rain = bmesh.new()
-
-    # 3 depth tiers with realistic perspective streak lengths & thicknesses
-    # Near camera (foreground rain threads), mid crosswalk/storefront, far upper facade
-    tiers = [
-        # (name, count, x_range, y_range, z_range, length_range, radius_range)
-        ("Near", 140, (-5.5, 1.0),  (-7.5, -2.5), (0.5, 4.2),  (0.28, 0.44), (0.0014, 0.0022)),
-        ("Mid",  280, (-3.5, 10.5), (-4.5, 4.0),  (0.3, 8.2),  (0.38, 0.58), (0.0020, 0.0032)),
-        ("Far",  200, (-5.0, 15.0), (1.0, 12.0),  (1.5, 12.5), (0.52, 0.78), (0.0028, 0.0042)),
-    ]
+    # 4 interleaved cyclic sheets so rain pours continuously when playing timeline!
+    n_sheets = 4
+    cycle_frames = 12
+    fall_step_per_frame = 0.34  # ~8.2 m/s at 24 fps
     total_streaks = 0
-    for _, count, xr, yr, zr, lr, rr in tiers:
-        for _ in range(count):
-            cx = rng.uniform(*xr)
-            cy = rng.uniform(*yr)
-            cz = rng.uniform(*zr)
-            # Keep rain outside the enclosed store interior (X > 2.6 and Y > 2.8 and Z < 9.75)
-            if cx > config.BLDG_X0 - 0.15 and cy > config.BLDG_Y0 - 0.15 and cz < config.Z_ROOF_SLAB + 0.5:
-                continue
-            # Also keep rain out of canopy shelter zone directly under overhang
-            if config.BLDG_X0 - 0.4 < cx < config.BLDG_X1 and config.BLDG_Y0 - config.CANOPY_DEPTH < cy < config.BLDG_Y0 and cz < config.CANOPY_Z:
-                continue
 
-            length = rng.uniform(*lr)
-            rad = rng.uniform(*rr)
-            p_top = Vector((cx, cy, cz)) - rain_dir * (length * 0.5)
-            p_bot = Vector((cx, cy, cz)) + rain_dir * (length * 0.5)
-
-            # Cross-ribbon (2 orthogonal narrow quads) so streak catches glints from any angle
-            for p_vec in (perp1, perp2):
-                v0 = bm_rain.verts.new(p_top - p_vec * rad)
-                v1 = bm_rain.verts.new(p_top + p_vec * rad)
-                v2 = bm_rain.verts.new(p_bot + p_vec * rad)
-                v3 = bm_rain.verts.new(p_bot - p_vec * rad)
-                bm_rain.faces.new((v0, v1, v2, v3))
-            total_streaks += 1
-
-    bm_rain.normal_update()
-    rain_mesh = bpy.data.meshes.new("RainStreaks_Mesh")
-    bm_rain.to_mesh(rain_mesh)
-    bm_rain.free()
-    rain_obj = bpy.data.objects.new("Atmosphere_RainStreaks", rain_mesh)
-    rain_obj.data.materials.append(mats["rain_streak"])
-    rain_obj["rain_streak_count"] = total_streaks
-    rain_obj["wind_tilt_deg"] = round(math.degrees(math.acos(abs(config.RAIN_DIR[2]))), 2)
-    col.objects.link(rain_obj)
-
-    # Ground splash crowns & micro rebound droplets strictly on wet surfaces
-    bm_sp = bmesh.new()
-    splash_zones = [
-        # (count, x_range, y_range, z_surface)
-        (95, (-3.8, 7.5), (-5.2, -0.35), config.Z_ROAD_PUDDLE_FILM + 0.001),
-        (35, (-3.6, -0.35), (0.3, 6.2),  config.Z_ROAD_PUDDLE_FILM + 0.001),
-        (45, (0.4, 9.5), (0.4, 2.15),    config.Z_SIDEWALK_PUDDLE + 0.001),
+    tiers = [
+        # (name, count_per_sheet, x_range, y_range, z_range, length_range, radius_range)
+        ("Near", 75,  (-6.2, 2.5),  (-8.5, -1.8), (0.6, 5.2),  (0.32, 0.52), (0.0017, 0.0028)),
+        ("Mid",  155, (-4.5, 14.0), (-4.5, 5.5),  (0.6, 9.8),  (0.42, 0.66), (0.0022, 0.0034)),
+        ("Far",  105, (-6.5, 22.0), (1.0, 15.0),  (1.5, 13.5), (0.55, 0.85), (0.0028, 0.0042)),
     ]
-    splash_count = 0
-    for cnt, xr, yr, zs in splash_zones:
-        for _ in range(cnt):
-            sx = rng.uniform(*xr)
-            sy = rng.uniform(*yr)
-            r_base = rng.uniform(0.014, 0.032)
-            r_top = r_base * rng.uniform(1.6, 2.3)
-            h_sp = rng.uniform(0.018, 0.046)
-            segs = 7
-            ring_b = []
-            ring_t = []
-            for k in range(segs):
-                a = 2.0 * math.pi * k / segs + rng.uniform(-0.15, 0.15)
-                ring_b.append(bm_sp.verts.new((sx + r_base * math.cos(a), sy + r_base * math.sin(a), zs)))
-                ring_t.append(bm_sp.verts.new((sx + r_top * math.cos(a), sy + r_top * math.sin(a), zs + h_sp * rng.uniform(0.7, 1.2))))
-            for k in range(segs):
-                kn = (k + 1) % segs
-                bm_sp.faces.new((ring_b[k], ring_b[kn], ring_t[kn], ring_t[k]))
-            splash_count += 1
 
-    bm_sp.normal_update()
-    sp_mesh = bpy.data.meshes.new("RainSplashes_Mesh")
-    bm_sp.to_mesh(sp_mesh)
-    bm_sp.free()
-    sp_obj = bpy.data.objects.new("Atmosphere_RainSplashes", sp_mesh)
-    sp_obj.data.materials.append(mats["splash_water"])
-    sp_obj["splash_crown_count"] = splash_count
-    col.objects.link(sp_obj)
+    for s_idx in range(n_sheets):
+        bm_rain = bmesh.new()
+        sheet_streaks = 0
+        for _, count, xr, yr, zr, lr, rr in tiers:
+            for _ in range(count):
+                cx = rng.uniform(*xr)
+                cy = rng.uniform(*yr)
+                cz = rng.uniform(*zr)
+                # Keep rain outside the enclosed store building & under-canopy shelter
+                if cx > config.BLDG_X0 - 0.15 and cy > config.BLDG_Y0 - 0.15 and cz < config.Z_ROOF_SLAB + 0.5:
+                    continue
+                if config.BLDG_X0 - 0.4 < cx < config.BLDG_X1 and config.BLDG_Y0 - config.CANOPY_DEPTH < cy < config.BLDG_Y0 and cz < config.CANOPY_Z:
+                    continue
+
+                length = rng.uniform(*lr)
+                rad = rng.uniform(*rr)
+                p_top = Vector((cx, cy, cz)) - rain_dir * (length * 0.5)
+                p_bot = Vector((cx, cy, cz)) + rain_dir * (length * 0.5)
+
+                for p_vec in (perp1, perp2):
+                    v0 = bm_rain.verts.new(p_top - p_vec * rad)
+                    v1 = bm_rain.verts.new(p_top + p_vec * rad)
+                    v2 = bm_rain.verts.new(p_bot + p_vec * rad)
+                    v3 = bm_rain.verts.new(p_bot - p_vec * rad)
+                    bm_rain.faces.new((v0, v1, v2, v3))
+                sheet_streaks += 1
+                total_streaks += 1
+
+        bm_rain.normal_update()
+        rain_mesh = bpy.data.meshes.new(f"RainStreaks_Layer{s_idx}_Mesh")
+        bm_rain.to_mesh(rain_mesh)
+        bm_rain.free()
+        rain_obj = bpy.data.objects.new(f"Atmosphere_RainStreaks_{s_idx}", rain_mesh)
+        rain_obj.data.materials.append(mats["rain_streak"])
+        rain_obj["rain_streak_count"] = sheet_streaks
+        rain_obj["wind_tilt_deg"] = round(math.degrees(math.acos(abs(config.RAIN_DIR[2]))), 2)
+        col.objects.link(rain_obj)
+
+        # Animate continuous wind-angled falling loop across frames 1..FRAME_END
+        phase_off = s_idx * (cycle_frames // n_sheets)
+        for frame in range(config.FRAME_START, config.FRAME_END + 1):
+            step = ((frame - config.FRAME_START + phase_off) % cycle_frames) - (cycle_frames * 0.5)
+            disp = rain_dir * (step * fall_step_per_frame)
+            rain_obj.location = disp
+            rain_obj.keyframe_insert(data_path="location", frame=frame)
+
+    # 4 cyclic pulsing real-scale ground splash crown groups on wet road puddles, crosswalk & sidewalk
+    splash_zones = [
+        (36, (-4.5, 9.5), (-5.5, -0.35), config.Z_ROAD_PUDDLE_FILM + 0.001),
+        (16, (-4.2, -0.35), (0.3, 7.5),  config.Z_ROAD_PUDDLE_FILM + 0.001),
+        (20, (0.4, 12.5), (0.4, 2.20),   config.Z_SIDEWALK_PUDDLE + 0.001),
+    ]
+    for g_idx in range(4):
+        bm_sp = bmesh.new()
+        g_cnt = 0
+        for cnt, xr, yr, zs in splash_zones:
+            for _ in range(cnt):
+                sx = rng.uniform(*xr)
+                sy = rng.uniform(*yr)
+                r_base = rng.uniform(0.008, 0.015)
+                r_top = r_base * rng.uniform(1.6, 2.2)
+                h_sp = rng.uniform(0.012, 0.028)
+                segs = 7
+                ring_b, ring_t = [], []
+                for k in range(segs):
+                    a = 2.0 * math.pi * k / segs + rng.uniform(-0.15, 0.15)
+                    ring_b.append(bm_sp.verts.new((sx + r_base * math.cos(a), sy + r_base * math.sin(a), zs)))
+                    ring_t.append(bm_sp.verts.new((sx + r_top * math.cos(a), sy + r_top * math.sin(a), zs + h_sp * rng.uniform(0.7, 1.2))))
+                for k in range(segs):
+                    kn = (k + 1) % segs
+                    bm_sp.faces.new((ring_b[k], ring_b[kn], ring_t[kn], ring_t[k]))
+                g_cnt += 1
+
+        bm_sp.normal_update()
+        sp_mesh = bpy.data.meshes.new(f"RainSplashes_Group{g_idx}_Mesh")
+        bm_sp.to_mesh(sp_mesh)
+        bm_sp.free()
+        sp_obj = bpy.data.objects.new(f"Atmosphere_RainSplashes_{g_idx}", sp_mesh)
+        sp_obj.data.materials.append(mats["splash_water"])
+        sp_obj["splash_crown_count"] = g_cnt
+        col.objects.link(sp_obj)
+
+        # Pop splash crowns dynamically in staggered 4-frame bursts
+        for frame in range(config.FRAME_START, config.FRAME_END + 1):
+            phase = (frame + g_idx) % 4
+            sz = 1.0 if phase == 0 else (0.55 if phase == 1 else 0.02)
+            sp_obj.scale = (1.0, 1.0, sz)
+            sp_obj.keyframe_insert(data_path="scale", frame=frame)
 
 
 def _build_thin_mist_volume(col: bpy.types.Collection) -> bpy.types.Object:
     """
-    Bounded low-density Volume Scatter domain providing subtle distance attenuation
-    and natural streetlamp atmospheric cone without milky white fog haze.
+    Large bounded low-density Volume Scatter domain providing subtle distance
+    attenuation and soft streetlamp cones without cluttering the viewport box.
     """
     mat = bpy.data.materials.new("Mat_ThinAtmosphericMist")
     mat.use_nodes = True
@@ -427,28 +445,51 @@ def _build_thin_mist_volume(col: bpy.types.Collection) -> bpy.types.Object:
     out.location = (400, 0)
     vol = nt.nodes.new("ShaderNodeVolumeScatter")
     vol.location = (100, 0)
-    vol.inputs["Color"].default_value = (0.58, 0.68, 0.80, 1.0)
+    vol.inputs["Color"].default_value = (0.62, 0.72, 0.86, 1.0)
     vol.inputs["Density"].default_value = config.MIST_DENSITY
     vol.inputs["Anisotropy"].default_value = config.MIST_ANISOTROPY
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
 
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(42.0, 42.0, 22.0), verts=bm.verts)
+    bmesh.ops.scale(bm, vec=(86.0, 86.0, 32.0), verts=bm.verts)
     mesh = bpy.data.meshes.new("ThinMistDomain_Mesh")
     bm.to_mesh(mesh)
     bm.free()
 
     obj = bpy.data.objects.new("Atmosphere_ThinMistDomain", mesh)
-    obj.location = (2.0, 4.0, 10.5)
+    obj.location = (4.0, 6.0, 15.0)
     obj.data.materials.append(mat)
     obj.display_type = "WIRE"
+    obj.hide_select = True
     col.objects.link(obj)
     return obj
 
 
+def attach_rain_audio_to_sequencer(scene: bpy.types.Scene, wav_path: str) -> None:
+    """Mount the synthesized stereo rainy-night WAV in Blender's VSE for synced playback."""
+    if not wav_path or not os.path.exists(wav_path):
+        return
+    if scene.sequence_editor is None:
+        scene.sequence_editor_create()
+    seq = scene.sequence_editor
+    # Remove any prior rain audio strip
+    for s in list(seq.sequences_all):
+        if s.name.startswith("RainyNightAudio"):
+            seq.sequences.remove(s)
+    strip = seq.sequences.new_sound(
+        name="RainyNightAudio_Stereo",
+        filepath=os.path.abspath(wav_path),
+        channel=1,
+        frame_start=config.FRAME_START,
+    )
+    strip.volume = 0.85
+    scene.use_audio = True
+    scene.sync_mode = "AUDIO_SYNC"
+
+
 # ---------------------------------------------------------------------------
-# Master Lighting, Fault Animation & Render Engine Setup
+# Master Lighting, Fault Animation, Rain Audio & Dual Engine Setup
 # ---------------------------------------------------------------------------
 def build_lighting_and_atmosphere(
     scene: bpy.types.Scene,
@@ -457,43 +498,35 @@ def build_lighting_and_atmosphere(
     tube_positions: List[Tuple[str, Tuple[float, float, float]]],
     cooler_positions: List[Tuple[str, Tuple[float, float, float]]],
     res_light_sockets: List[Tuple[str, Tuple[float, float, float]]],
+    street_accent_lights: List[Tuple[str, Tuple[float, float, float], Tuple[float, float, float], float]] = None,
 ) -> Tuple[bpy.types.Collection, Dict[str, Dict[int, float]]]:
-    """Build all 5 lighting tiers, independent light faults, rain, splashes, and mist."""
+    """Build all 5 lighting tiers, synced flicker bounce lights, animated rain/splashes & mist."""
     col = bpy.data.collections.new("Lighting_And_Atmosphere")
     scene.collection.children.link(col)
 
     # Tier 1: Overcast Starless Night Cloud Sky
     setup_overcast_night_world(scene)
 
-    # Tier 2: Streetlamp Primary Key Lighting (Corner + Down-street Rhythm)
-    # Tier 2: Streetlamp Primary Key Lighting (Positioned cleanly clear of corner blade sign!)
-    # Lamp 1: Side-street curb illuminating side crosswalk, corner puddles & side-wall facade
-    lamp1_pos = _build_streetlamp_pole(col, "Streetlamp_SideCorner", (0.38, 6.10), (-1.0, -0.25), 6.20, mats)
-    l1_data = bpy.data.lights.new("Light_Streetlamp_SideCorner", type="SPOT")
-    l1_data.energy = config.STREETLAMP_POWER_W
-    l1_data.color = (1.0, 0.77, 0.50)  # Realistic warm sodium/3300K streetlamp
-    l1_data.spot_size = math.radians(122.0)
-    l1_data.spot_blend = 0.55
-    l1_data.shadow_soft_size = 0.30
-    l1_obj = bpy.data.objects.new("Light_Streetlamp_SideCorner", l1_data)
-    l1_obj.location = lamp1_pos
-    l1_obj.rotation_euler = (math.radians(-10.0), math.radians(12.0), 0.0)
-    col.objects.link(l1_obj)
+    # Tier 2: Warm Amber Streetlamps (3 poles down the block for rich wet-road specular rhythm)
+    lamp_specs = [
+        ("Streetlamp_SideCorner",  (0.38, 6.10),  (-1.0, -0.25), config.STREETLAMP_POWER_W,        (math.radians(-10.0), math.radians(12.0), 0.0)),
+        ("Streetlamp_FrontRight",  (11.6, 0.38),  (-0.35, -1.0), config.STREETLAMP_POWER_W * 0.96, (math.radians(12.0),  math.radians(-10.0), 0.0)),
+        ("Streetlamp_EastBlock",   (22.5, 0.38),  (0.0, -1.0),   config.STREETLAMP_POWER_W * 0.82, (math.radians(10.0),  0.0, 0.0)),
+    ]
+    for lname, lxy, ldir, lpow, lrot in lamp_specs:
+        lpos = _build_streetlamp_pole(col, lname, lxy, ldir, 6.20, mats)
+        ld = bpy.data.lights.new("Light_" + lname, type="SPOT")
+        ld.energy = lpow
+        ld.color = (1.0, 0.72, 0.42)
+        ld.spot_size = math.radians(126.0)
+        ld.spot_blend = 0.58
+        ld.shadow_soft_size = 0.32
+        lo = bpy.data.objects.new("Light_" + lname, ld)
+        lo.location = lpos
+        lo.rotation_euler = lrot
+        col.objects.link(lo)
 
-    # Lamp 2: Front-street curb illuminating front crosswalk, puddles & store approach
-    lamp2_pos = _build_streetlamp_pole(col, "Streetlamp_FrontRight", (11.6, 0.38), (-0.35, -1.0), 6.20, mats)
-    l2_data = bpy.data.lights.new("Light_Streetlamp_FrontRight", type="SPOT")
-    l2_data.energy = config.STREETLAMP_POWER_W * 0.95
-    l2_data.color = (1.0, 0.76, 0.48)
-    l2_data.spot_size = math.radians(122.0)
-    l2_data.spot_blend = 0.55
-    l2_data.shadow_soft_size = 0.30
-    l2_obj = bpy.data.objects.new("Light_Streetlamp_FrontRight", l2_data)
-    l2_obj.location = lamp2_pos
-    l2_obj.rotation_euler = (math.radians(12.0), math.radians(-10.0), 0.0)
-    col.objects.link(l2_obj)
-
-    # Warm alley bulkhead lamp mounted above side-wall aged posters (illuminates curled edges!)
+    # Warm alley bulkhead lamp mounted above side-wall aged posters & delivery scooter
     bm_bh = bmesh.new()
     bmesh.ops.create_cube(bm_bh, size=1.0)
     bmesh.ops.scale(bm_bh, vec=(0.14, 0.28, 0.14), verts=bm_bh.verts)
@@ -506,15 +539,28 @@ def build_lighting_and_atmosphere(
     col.objects.link(bh_obj)
 
     bh_light = bpy.data.lights.new("Light_SideWallBulkhead", type="SPOT")
-    bh_light.energy = 28.0
-    bh_light.color = (1.0, 0.78, 0.52)
-    bh_light.spot_size = math.radians(115.0)
+    bh_light.energy = 38.0
+    bh_light.color = (1.0, 0.76, 0.48)
+    bh_light.spot_size = math.radians(118.0)
     bh_light.spot_blend = 0.65
-    bh_light.shadow_soft_size = 0.12
+    bh_light.shadow_soft_size = 0.14
     bh_lobj = bpy.data.objects.new("Light_SideWallBulkhead", bh_light)
     bh_lobj.location = (config.BLDG_X0 - 0.22, 8.75, 2.86)
     bh_lobj.rotation_euler = (0.0, math.radians(-14.0), 0.0)
     col.objects.link(bh_lobj)
+
+    # Street-block municipal accent bounce lights (disable visible_glossy so puddles reflect
+    # ONLY the real physical shaped emissive lenses/displays with ZERO spherical orb artifacts!)
+    if street_accent_lights:
+        for aname, apos, acol, awatts in street_accent_lights:
+            al = bpy.data.lights.new(aname, type="POINT")
+            al.energy = awatts
+            al.color = acol
+            al.shadow_soft_size = 0.24
+            ao = bpy.data.objects.new(aname, al)
+            ao.location = apos
+            ao.visible_glossy = False
+            col.objects.link(ao)
 
     # Tier 3: Controlled Convenience Store Interior Ceiling Tubes & Cooler Strips
     fault_tube_light_data = None
@@ -524,7 +570,7 @@ def build_lighting_and_atmosphere(
         ldata.size = 1.18
         ldata.size_y = 0.26
         ldata.energy = config.STORE_TUBE_POWER_W
-        ldata.color = (0.94, 0.98, 0.96)  # Clean cool-neutral 4700K store fluorescent
+        ldata.color = (0.94, 0.99, 0.96)
         lobj = bpy.data.objects.new(tname, ldata)
         lobj.location = tpos
         col.objects.link(lobj)
@@ -537,7 +583,7 @@ def build_lighting_and_atmosphere(
         ldata.size = 1.60
         ldata.size_y = 0.14
         ldata.energy = config.COOLER_STRIP_POWER_W
-        ldata.color = (0.86, 0.94, 1.0)  # Crisp chilled 5800K cooler strip
+        ldata.color = (0.85, 0.95, 1.0)
         lobj = bpy.data.objects.new(cname, ldata)
         lobj.location = cpos
         lobj.rotation_euler = (math.radians(65.0), 0.0, 0.0)
@@ -548,30 +594,39 @@ def build_lighting_and_atmosphere(
         ldata = bpy.data.lights.new(rname, type="POINT")
         is_dist = "Distant" in rname
         ldata.energy = config.DISTANT_WINDOW_DIM_POWER_W if is_dist else config.RES_WINDOW_DIM_POWER_W
-        ldata.color = (1.0, 0.72, 0.42)  # Warm 2700K residential bulb
+        ldata.color = (1.0, 0.72, 0.42)
         ldata.shadow_soft_size = 0.18
         lobj = bpy.data.objects.new(rname, ldata)
         lobj.location = rpos
         col.objects.link(lobj)
 
-    # Tier 5: Subtle Local Canopy Underside Bounce from Backlit Fascia Sign
+    # Tier 5: Physical Bounce Lights Synced to Fascia & Vertical Blade Lightboxes
     fascia_spill = bpy.data.lights.new("Light_FasciaSignSpill", type="AREA")
     fascia_spill.shape = "RECTANGLE"
-    fascia_spill.size = 8.8
-    fascia_spill.size_y = 0.45
-    fascia_spill.energy = 28.0
-    fascia_spill.color = (0.92, 0.96, 0.90)
+    fascia_spill.size = 9.0
+    fascia_spill.size_y = 0.48
+    fascia_spill.energy = 38.0
+    fascia_spill.color = (0.90, 0.97, 0.92)
     fs_obj = bpy.data.objects.new("Light_FasciaSignSpill", fascia_spill)
-    fs_obj.location = (config.BLDG_X0 + 5.2, config.BLDG_Y0 - config.CANOPY_DEPTH - 0.12, config.CANOPY_Z + 0.34)
+    fs_obj.location = (config.BLDG_X0 + 5.2, config.BLDG_Y0 - config.CANOPY_DEPTH - 0.14, config.CANOPY_Z + 0.34)
     fs_obj.rotation_euler = (math.radians(82.0), 0.0, 0.0)
+    fs_obj.visible_glossy = False
     col.objects.link(fs_obj)
+
+    blade_spill = bpy.data.lights.new("Light_BladeSign_Flicker", type="POINT")
+    blade_spill.energy = config.BLADE_SIGN_LIGHT_W
+    blade_spill.color = (1.0, 0.48, 0.34)
+    blade_spill.shadow_soft_size = 0.35
+    bs_obj = bpy.data.objects.new("Light_BladeSign_Flicker", blade_spill)
+    bs_obj.location = (config.BLDG_X0 - 0.85, config.BLDG_Y0 + 0.10, config.Z_F2_FLOOR + 1.65)
+    bs_obj.visible_glossy = False
+    col.objects.link(bs_obj)
 
     # -----------------------------------------------------------------------
     # INDEPENDENT NON-PERIODIC LIGHT FAULT ANIMATION CURVES
     # -----------------------------------------------------------------------
     fault_curves: Dict[str, Dict[int, float]] = {}
 
-    # Fault 1: Main Fascia Signbox (subtle independent aging tube sag)
     curve_fascia = generate_aperiodic_fault_curve(
         config.FAULT_SEED_FASCIA, config.FRAME_START, config.FRAME_END,
         config.SIGN_EMISSION_STRENGTH, mode="subtle_sag"
@@ -582,10 +637,9 @@ def build_lighting_and_atmosphere(
         _keyframe_socket(fascia_bsdf.inputs["Emission Strength"], curve_fascia)
     _keyframe_light_energy(
         fascia_spill,
-        {f: 28.0 * (v / max(1e-4, config.SIGN_EMISSION_STRENGTH)) for f, v in curve_fascia.items()},
+        {f: 38.0 * (v / max(1e-4, config.SIGN_EMISSION_STRENGTH)) for f, v in curve_fascia.items()},
     )
 
-    # Fault 2: Projecting Vertical Blade Sign (irregular dark-outs + erratic reignition bursts)
     curve_blade = generate_aperiodic_fault_curve(
         config.FAULT_SEED_BLADE, config.FRAME_START, config.FRAME_END,
         config.BLADE_SIGN_EMISSION_STRENGTH, mode="erratic_blade"
@@ -594,8 +648,11 @@ def build_lighting_and_atmosphere(
     blade_bsdf = mats["sign_blade"].node_tree.nodes.get("LightboxBSDF")
     if blade_bsdf:
         _keyframe_socket(blade_bsdf.inputs["Emission Strength"], curve_blade)
+    _keyframe_light_energy(
+        blade_spill,
+        {f: config.BLADE_SIGN_LIGHT_W * (v / max(1e-4, config.BLADE_SIGN_EMISSION_STRENGTH)) for f, v in curve_blade.items()},
+    )
 
-    # Fault 3: Interior Front-Left Ceiling Tube (rare independent ballast dip)
     curve_tube = generate_aperiodic_fault_curve(
         config.FAULT_SEED_INTERIOR_TUBE, config.FRAME_START, config.FRAME_END,
         config.STORE_TUBE_POWER_W, mode="interior_ballast"
@@ -607,25 +664,33 @@ def build_lighting_and_atmosphere(
         if node.type == "BSDF_PRINCIPLED":
             _keyframe_socket(
                 node.inputs["Emission Strength"],
-                {f: 3.6 * (v / max(1e-4, config.STORE_TUBE_POWER_W)) for f, v in curve_tube.items()},
+                {f: 3.8 * (v / max(1e-4, config.STORE_TUBE_POWER_W)) for f, v in curve_tube.items()},
             )
             break
 
     # -----------------------------------------------------------------------
-    # Rain Streaks, Ground Splash Crowns & Thin Atmospheric Mist
+    # Animated Falling Rain Streaks, Pulsing Splash Crowns & Thin Mist
     # -----------------------------------------------------------------------
     _build_rain_and_splashes(col, mats, frustum)
     _build_thin_mist_volume(col)
 
     # -----------------------------------------------------------------------
-    # Physically Calibrated Cycles + AgX Render Settings
+    # Dual-Mode Render Setup (Cycles Primary + EEVEE Real-Time Walk Ready!)
     # -----------------------------------------------------------------------
+    try:
+        scene.eevee.use_ssr = True
+        scene.eevee.use_ssr_refraction = True
+        scene.eevee.use_bloom = True
+        scene.eevee.bloom_intensity = 0.035
+        scene.eevee.bloom_threshold = 1.4
+    except Exception:
+        pass
+
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 96
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.025
-    # Keep denoising off by default so distro Blender builds without OpenImageDenoiser render cleanly
     scene.cycles.use_denoising = False
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 4
@@ -634,15 +699,14 @@ def build_lighting_and_atmosphere(
     scene.cycles.transparent_max_bounces = 12
     scene.cycles.volume_bounces = 0
     scene.cycles.sample_clamp_direct = 10.0
-    scene.cycles.sample_clamp_indirect = 2.8
+    scene.cycles.sample_clamp_indirect = 3.0
 
-    # AgX filmic tone-mapping for restrained, non-blinding night highlights
     scene.view_settings.view_transform = "AgX"
     try:
         scene.view_settings.look = "AgX - Medium High Contrast"
     except Exception:
         scene.view_settings.look = "None"
-    scene.view_settings.exposure = 0.55
+    scene.view_settings.exposure = 0.65
     scene.view_settings.gamma = 1.0
 
     scene.render.image_settings.file_format = "PNG"

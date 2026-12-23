@@ -140,19 +140,20 @@ RAIN_DIR = (
 )
 
 # ---------------------------------------------------------------------------
-# Lighting Hierarchy Budgets (Restrained, Physically Calibrated)
+# Lighting Hierarchy Budgets (Restrained, Physically Calibrated, Vivid Night Mood)
 # ---------------------------------------------------------------------------
-SKY_AMBIENT_STRENGTH = 0.56        # Overcast urban night sky fill (reveals facade detail, zero dead black)
-STREETLAMP_POWER_W = 320.0         # Primary warm-amber street key light (3300K)
+SKY_AMBIENT_STRENGTH = 0.88        # Rich cool-slate overcast cloud fill (reveals entire block, zero dead black)
+STREETLAMP_POWER_W = 520.0         # Warm 2900K sodium/streetlamp key lighting across wet road & crosswalk
 STREETLAMP_POS = (-0.55, -0.55, 6.20)
-STORE_TUBE_POWER_W = 42.0          # Controlled interior fluorescent tube area lights (4700K)
-COOLER_STRIP_POWER_W = 16.0        # Interior refrigerated cooler strip light (5800K)
-SIGN_EMISSION_STRENGTH = 1.65      # Crisp readable localized lightbox (never clipped white)
-BLADE_SIGN_EMISSION_STRENGTH = 1.55 # Side projecting vertical sign (crisp Chinese text)
-RES_WINDOW_DIM_POWER_W = 7.5       # Very faint recessed residential room light (2700K)
-DISTANT_WINDOW_DIM_POWER_W = 2.4   # Barely perceptible forgotten-light hint across street
-MIST_DENSITY = 0.0038              # Subtle atmospheric mist for natural distance rolloff
-MIST_ANISOTROPY = 0.52             # Subtle forward scatter around streetlamp cone
+STORE_TUBE_POWER_W = 52.0          # Crisp, inviting convenience store interior fluorescent lights (4700K)
+COOLER_STRIP_POWER_W = 20.0        # Interior refrigerated cooler strip light (5800K)
+SIGN_EMISSION_STRENGTH = 2.05      # Crisp readable localized fascia lightbox
+BLADE_SIGN_EMISSION_STRENGTH = 2.25 # Side projecting vertical sign (vivid flickering accent)
+BLADE_SIGN_LIGHT_W = 55.0          # Physical flicker bounce light illuminating wet wall, rain & puddles!
+RES_WINDOW_DIM_POWER_W = 10.5      # Faint warm recessed residential room light (2700K)
+DISTANT_WINDOW_DIM_POWER_W = 3.2   # Barely perceptible forgotten-light hint across street
+MIST_DENSITY = 0.0042              # Subtle atmospheric mist for natural distance rolloff & streetlamp cones
+MIST_ANISOTROPY = 0.58             # Realistic forward scatter around streetlamps & traffic signal
 
 # Random seeds for independent non-periodic light faults
 FAULT_SEED_FASCIA = 104729

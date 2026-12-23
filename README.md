@@ -8,13 +8,19 @@
 
 ## 渲染预览 (Cycles + AgX)
 
-| 第一人称广角主镜头 (Frame 24) | 第一人称步行推进镜头 (Frame 110) |
+| 第一人称主镜头 · 竖招牌点亮 (Frame 24) | 独立故障瞬间 · 竖招牌随机熄灭 (Frame 11) |
 | :---: | :---: |
-| ![Hero FPV Render](renders/hero_fpv_frame024.png) | ![Approach FPV Render](renders/fpv_approach_frame110.png) |
+| ![Hero FPV Render](renders/hero_fpv_frame024.png) | ![Flicker Off Render](renders/fpv_flicker_off_frame011.png) |
+
+| 完整城市街区融合总览 (邻店卷帘门 / 红绿灯 / 架空线 / 行道树) | 第一人称步行推进镜头 (Frame 110) |
+| :---: | :---: |
+| ![Street Block Overview](renders/street_block_overview.png) | ![Approach FPV Render](renders/fpv_approach_frame110.png) |
 
 | 真玻璃折射内透与完整便利店室内特写 | 侧墙错落/翘边/残缺年代海报与补光特写 |
 | :---: | :---: |
 | ![Interior Glass Closeup](renders/closeup_interior_glass.png) | ![Posters Wall Closeup](renders/closeup_posters_wall.png) |
+
+> **声音与实时漫游提示**：`.blend` 文件已内嵌打包立体声雨夜声场与同步招牌电流声（[`audio/rainy_night_ambience.wav`](audio/rainy_night_ambience.wav)）及连续下落的风倾角雨丝动画；在 Blender 中按 **`空格键`** 即可同步播放雨声、动态雨丝与无规律灯光闪烁，将渲染引擎切换为 **`EEVEE`** 并按 **`Shift + ~`** 即可使用 `W/A/S/D` + 鼠标流畅第一人称逛街。
 
 ---
 

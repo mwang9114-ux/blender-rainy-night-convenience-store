@@ -927,43 +927,76 @@ def build_image_pbr(name: str, image_path: str, roughness: float = 0.35, emissio
 
 
 def build_rain_streak_material() -> bpy.types.Material:
-    """Clean firefly-free translucent raindrop streak catching streetlamp & store light."""
+    """Crisp translucent rain streak catching streetlamp & store light cleanly in both Cycles & EEVEE."""
     mat, nt, _, out = _new_mat("Mat_RainStreak")
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    out.location = (640, 0)
+    out.location = (680, 0)
 
     transp = nt.nodes.new("ShaderNodeBsdfTransparent")
-    transp.location = (100, 120)
+    transp.location = (80, 140)
     transp.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
 
-    # Soft diffuse + specular wet catchlight (zero glass-caustic fireflies!)
-    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
-    diff.location = (100, -40)
-    diff.inputs["Color"].default_value = (0.72, 0.80, 0.90, 1.0)
-    diff.inputs["Roughness"].default_value = 0.25
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (60, -80)
+    bsdf.inputs["Base Color"].default_value = (0.82, 0.89, 0.98, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.14
+    bsdf.inputs["Specular IOR Level"].default_value = 0.85
+    bsdf.inputs["Emission Color"].default_value = (0.55, 0.68, 0.85, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 0.24
 
     mix_streak = nt.nodes.new("ShaderNodeMixShader")
-    mix_streak.location = (320, 40)
-    mix_streak.inputs["Fac"].default_value = 0.22
+    mix_streak.location = (360, 40)
+    mix_streak.inputs["Fac"].default_value = 0.34
     nt.links.new(transp.outputs["BSDF"], mix_streak.inputs[1])
-    nt.links.new(diff.outputs["BSDF"], mix_streak.inputs[2])
+    nt.links.new(bsdf.outputs["BSDF"], mix_streak.inputs[2])
 
-    # Only visible to camera & glossy reflections (never casts shadows or diffuse noise)
     lp = nt.nodes.new("ShaderNodeLightPath")
-    lp.location = (100, 280)
+    lp.location = (120, 300)
     cam_or_gloss = nt.nodes.new("ShaderNodeMath")
     cam_or_gloss.operation = "MAXIMUM"
-    cam_or_gloss.location = (320, 260)
+    cam_or_gloss.location = (340, 280)
     nt.links.new(lp.outputs["Is Camera Ray"], cam_or_gloss.inputs[0])
     nt.links.new(lp.outputs["Is Glossy Ray"], cam_or_gloss.inputs[1])
 
     mix_vis = nt.nodes.new("ShaderNodeMixShader")
-    mix_vis.location = (490, 40)
+    mix_vis.location = (530, 40)
     nt.links.new(cam_or_gloss.outputs["Value"], mix_vis.inputs["Fac"])
     nt.links.new(transp.outputs["BSDF"], mix_vis.inputs[1])
     nt.links.new(mix_streak.outputs["Shader"], mix_vis.inputs[2])
     nt.links.new(mix_vis.outputs["Shader"], out.inputs["Surface"])
+
+    mat.blend_method = "BLEND"
+    return mat
+
+
+def build_splash_water_material() -> bpy.types.Material:
+    """Delicate translucent water spray for micro ground splash crowns (never opaque white dots)."""
+    mat, nt, _, out = _new_mat("Mat_SplashWater")
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.location = (620, 0)
+
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    transp.location = (80, 120)
+    transp.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.location = (80, -80)
+    bsdf.inputs["Base Color"].default_value = (0.78, 0.85, 0.94, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.12
+    bsdf.inputs["Specular IOR Level"].default_value = 0.75
+    bsdf.inputs["Emission Color"].default_value = (0.50, 0.62, 0.78, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 0.06
+
+    mix_s = nt.nodes.new("ShaderNodeMixShader")
+    mix_s.location = (380, 40)
+    mix_s.inputs["Fac"].default_value = 0.20
+    nt.links.new(transp.outputs["BSDF"], mix_s.inputs[1])
+    nt.links.new(bsdf.outputs["BSDF"], mix_s.inputs[2])
+    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+
+    mat.blend_method = "BLEND"
     return mat
 
 
@@ -972,26 +1005,51 @@ def build_material_library(textures: Dict[str, str], config_mod) -> Dict[str, bp
     mats: Dict[str, bpy.types.Material] = {}
     mats["wet_asphalt"] = build_wet_asphalt()
     mats["crosswalk_paint"] = build_crosswalk_paint()
+    mats["crosswalk_paint"].blend_method = "CLIP"
     mats["puddle_water"] = build_puddle_water()
+    mats["puddle_water"].blend_method = "BLEND"
     mats["granite_curb"] = build_granite_curb()
     mats["sidewalk_pavers"] = build_sidewalk_pavers()
     mats["tactile_yellow"] = build_tactile_paving()
 
     mats["commercial_stone"] = build_ground_commercial_stone()
-    mats["plinth_granite"] = build_concrete_trim("Mat_PlinthGranite", tint=(0.12, 0.125, 0.13))
+    mats["plinth_granite"] = build_concrete_trim("Mat_PlinthGranite", tint=(0.14, 0.145, 0.15))
     mats["residential_tiles"] = build_residential_tiles()
-    mats["concrete_trim"] = build_concrete_trim("Mat_ConcreteTrim", tint=(0.35, 0.355, 0.345))
-    mats["roof_membrane"] = build_concrete_trim("Mat_RoofMembrane", tint=(0.15, 0.155, 0.16))
-    mats["neighbor_stucco"] = build_concrete_trim("Mat_NeighborStucco", tint=(0.24, 0.25, 0.26))
-    mats["distant_facade"] = build_concrete_trim("Mat_DistantFacade", tint=(0.13, 0.145, 0.17))
+    mats["concrete_trim"] = build_concrete_trim("Mat_ConcreteTrim", tint=(0.38, 0.385, 0.375))
+    mats["roof_membrane"] = build_concrete_trim("Mat_RoofMembrane", tint=(0.16, 0.165, 0.17))
+    mats["neighbor_stucco"] = build_concrete_trim("Mat_NeighborStucco", tint=(0.28, 0.29, 0.31))
+    mats["neighbor_warm_stucco"] = build_concrete_trim("Mat_NeighborWarmStucco", tint=(0.34, 0.31, 0.27))
+    mats["distant_facade"] = build_concrete_trim("Mat_DistantFacade", tint=(0.18, 0.20, 0.23))
 
-    mats["anodized_alu"] = build_metal("Mat_AnodizedAlu", base_color=(0.13, 0.14, 0.15), metallic=0.90, roughness_min=0.22, roughness_max=0.38)
-    mats["galv_steel"] = build_metal("Mat_GalvSteel", base_color=(0.52, 0.54, 0.56), metallic=0.92, roughness_min=0.26, roughness_max=0.45)
-    mats["dark_iron"] = build_metal("Mat_DarkIron", base_color=(0.10, 0.105, 0.11), metallic=0.88, roughness_min=0.30, roughness_max=0.52)
-    mats["pvc_pipe"] = build_simple_pbr("Mat_PVCPipe", color=(0.34, 0.35, 0.36), roughness=0.36, coat=0.25)
+    mats["anodized_alu"] = build_metal("Mat_AnodizedAlu", base_color=(0.15, 0.16, 0.17), metallic=0.90, roughness_min=0.22, roughness_max=0.38)
+    mats["galv_steel"] = build_metal("Mat_GalvSteel", base_color=(0.55, 0.57, 0.59), metallic=0.92, roughness_min=0.26, roughness_max=0.45)
+    mats["shutter_metal"] = build_metal("Mat_ShutterMetal", base_color=(0.34, 0.37, 0.40), metallic=0.72, roughness_min=0.34, roughness_max=0.56)
+    mats["dark_iron"] = build_metal("Mat_DarkIron", base_color=(0.11, 0.115, 0.12), metallic=0.88, roughness_min=0.30, roughness_max=0.52)
+    mats["pvc_pipe"] = build_simple_pbr("Mat_PVCPipe", color=(0.36, 0.37, 0.38), roughness=0.36, coat=0.25)
 
     mats["storefront_glass"] = build_architectural_glass("Mat_StorefrontGlass", rain_streaks=True)
+    mats["storefront_glass"].blend_method = "BLEND"
     mats["residential_glass"] = build_architectural_glass("Mat_ResidentialGlass", rain_streaks=True)
+    mats["residential_glass"].blend_method = "BLEND"
+
+    # Street-block & urban furniture materials
+    mats["tree_bark"] = build_concrete_trim("Mat_TreeBark", tint=(0.12, 0.10, 0.085))
+    mats["tree_foliage"] = build_simple_pbr("Mat_TreeFoliage", color=(0.075, 0.125, 0.085), roughness=0.42, coat=0.35)
+    mats["scooter_body"] = build_simple_pbr("Mat_ScooterBody", color=(0.10, 0.20, 0.36), roughness=0.22, metallic=0.35, coat=0.65)
+    mats["traffic_red"] = build_simple_pbr(
+        "Mat_TrafficRed", color=(0.95, 0.10, 0.06), roughness=0.15,
+        emission_color=(1.0, 0.09, 0.05), emission_strength=6.5
+    )
+    mats["traffic_green"] = build_simple_pbr(
+        "Mat_TrafficGreen", color=(0.08, 0.90, 0.40), roughness=0.15,
+        emission_color=(0.08, 0.95, 0.42), emission_strength=4.5
+    )
+    mats["vending_glow"] = build_image_pbr("Mat_VendingGlow", textures["product_labels_atlas"], roughness=0.20, emission=1.45)
+
+    # Neighbor closed-shop fascia signs (hardware & barber unlit closed; pharmacy very faint night green)
+    mats["sign_neighbor_hardware"] = build_image_pbr("Mat_SignHardware", textures["sign_neighbor_hardware"], roughness=0.45, emission=0.0)
+    mats["sign_neighbor_pharmacy"] = build_image_pbr("Mat_SignPharmacy", textures["sign_neighbor_pharmacy"], roughness=0.35, emission=0.38)
+    mats["sign_neighbor_barber"] = build_image_pbr("Mat_SignBarber", textures["sign_neighbor_barber"], roughness=0.45, emission=0.0)
 
     # Interior materials
     mats["store_floor"] = build_store_floor_tile()
@@ -1004,26 +1062,26 @@ def build_material_library(textures: Dict[str, str], config_mod) -> Dict[str, bp
     mats["pos_dark"] = build_simple_pbr("Mat_POSDark", color=(0.08, 0.085, 0.09), roughness=0.28)
     mats["pos_screen"] = build_simple_pbr(
         "Mat_POSScreen", color=(0.15, 0.35, 0.42), roughness=0.12,
-        emission_color=(0.35, 0.65, 0.75), emission_strength=1.1
+        emission_color=(0.35, 0.65, 0.75), emission_strength=1.2
     )
     mats["cooler_body"] = build_metal("Mat_CoolerBody", base_color=(0.24, 0.26, 0.28), metallic=0.78, roughness_min=0.24, roughness_max=0.38)
     mats["tube_diffuser"] = build_simple_pbr(
         "Mat_TubeDiffuser", color=(0.95, 0.96, 0.94), roughness=0.25,
-        emission_color=(0.95, 0.97, 0.92), emission_strength=3.6
+        emission_color=(0.95, 0.97, 0.92), emission_strength=3.8
     )
     mats["tube_diffuser_fault"] = build_simple_pbr(
         "Mat_TubeDiffuserFault", color=(0.95, 0.96, 0.94), roughness=0.25,
-        emission_color=(0.95, 0.97, 0.92), emission_strength=3.6
+        emission_color=(0.95, 0.97, 0.92), emission_strength=3.8
     )
     mats["streetlamp_lens"] = build_simple_pbr(
         "Mat_StreetlampLens", color=(1.0, 0.85, 0.65), roughness=0.18,
-        emission_color=(1.0, 0.76, 0.48), emission_strength=4.2
+        emission_color=(1.0, 0.74, 0.44), emission_strength=5.2
     )
-    mats["res_room_wall"] = build_simple_pbr("Mat_ResRoomWall", color=(0.32, 0.30, 0.27), roughness=0.82)
-    mats["res_curtain"] = build_simple_pbr("Mat_ResCurtain", color=(0.46, 0.42, 0.38), roughness=0.88)
+    mats["res_room_wall"] = build_simple_pbr("Mat_ResRoomWall", color=(0.34, 0.32, 0.29), roughness=0.82)
+    mats["res_curtain"] = build_simple_pbr("Mat_ResCurtain", color=(0.48, 0.44, 0.40), roughness=0.88)
 
     mats["product_atlas"] = build_image_pbr("Mat_ProductAtlas", textures["product_labels_atlas"], roughness=0.28)
-    mats["menu_board"] = build_image_pbr("Mat_MenuBoard", textures["interior_menu_board"], roughness=0.26, emission=0.95)
+    mats["menu_board"] = build_image_pbr("Mat_MenuBoard", textures["interior_menu_board"], roughness=0.26, emission=1.15)
 
     # Signage lightboxes
     mats["sign_fascia"] = build_lightbox_material(
@@ -1046,5 +1104,5 @@ def build_material_library(textures: Dict[str, str], config_mod) -> Dict[str, bp
         mats[key] = build_poster_material(f"Mat_{key}", textures[key], laminated=lam)
 
     mats["rain_streak"] = build_rain_streak_material()
-    mats["splash_water"] = build_rain_streak_material()
+    mats["splash_water"] = build_splash_water_material()
     return mats

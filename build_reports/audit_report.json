@@ -82,7 +82,7 @@
     },
     "true_glass_and_water": {
       "pass": true,
-      "true_glass_panes_count": 39,
+      "true_glass_panes_count": 62,
       "puddle_water_transparent": true
     },
     "window_floor_alignment": {
@@ -130,18 +130,18 @@
     "frustum_first_detail_allocation": {
       "pass": true,
       "frames_analyzed": 120,
-      "zones_built": 107,
-      "zones_culled_out_of_view": 5
+      "zones_built": 102,
+      "zones_culled_out_of_view": 4
     }
   },
   "render_audit_hero": {
     "image": "hero_fpv_frame024.png",
-    "dead_black_pct_le_2": 0.419,
-    "near_black_pct_le_8": 3.464,
-    "clipped_white_pct_ge_250": 0.014,
-    "mean_luma_0_255": 44.83,
-    "p5_luma": 7.72,
-    "p95_luma": 100.38,
+    "dead_black_pct_le_2": 0.02,
+    "near_black_pct_le_8": 0.329,
+    "clipped_white_pct_ge_250": 0.028,
+    "mean_luma_0_255": 74.05,
+    "p5_luma": 21.51,
+    "p95_luma": 132.47,
     "pass_no_dead_black": true,
     "pass_restrained_highlights": true
   }

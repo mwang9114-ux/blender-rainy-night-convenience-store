@@ -720,43 +720,9 @@ def build_architecture(
         idx_cl += 1
 
     # -----------------------------------------------------------------------
-    # 7. FRUSTUM-GATED NEIGHBORING & DISTANT CONTEXT BUILDINGS (City Block Continuity)
+    # 7. DISTANT FORGOTTEN ROOM LIGHT SOCKET (Full surrounding street block is
+    #    built with shuttered shops, windows, trees & traffic lights in street_block.py)
     # -----------------------------------------------------------------------
-    # Adjacent left-back neighbor building continuing along Side Street (Y: 11.2 -> 21.0)
-    if frustum.query_box("Neighbor_NorthBlock", (x0, y1, 0.15), (x1, y1 + 10.0, 12.5)):
-        _box(col, "Neighbor_North_Body", (0.5 * (x0 + x1), y1 + 4.8, 0.15 + 6.1), (x1 - x0 - 0.1, 9.6, 12.2), mats["neighbor_stucco"], bevel=0.01)
-        _box(col, "Neighbor_North_Parapet", (0.5 * (x0 + x1), y1 + 4.8, 12.65), (x1 - x0, 9.7, 0.75), mats["concrete_trim"], bevel=0.01)
-        for fl_z in (4.15, 7.05, 9.95):
-            for wy in (y1 + 2.0, y1 + 5.2, y1 + 8.0):
-                _box(col, f"NeighborN_WinFrame_{fl_z:.1f}_{wy:.1f}", (x0 + 0.03, wy, fl_z + 1.5), (0.10, 1.35, 1.42), mats["anodized_alu"], bevel=0.003)
-                g = _box(col, f"NeighborN_WinGlass_{fl_z:.1f}_{wy:.1f}", (x0 + 0.05, wy, fl_z + 1.5), (0.01, 1.25, 1.32), mats["residential_glass"], bevel=0.0)
-                g["is_window_glass"] = True
-
-    # Adjacent right-hand building continuing along Front Street (X: 14.0 -> 26.0)
-    if frustum.query_box("Neighbor_EastBlock", (x1, y0, 0.15), (x1 + 12.0, y1, 11.5)):
-        _box(col, "Neighbor_East_Body", (x1 + 6.0, 0.5 * (y0 + y1), 0.15 + 5.0), (12.0, y1 - y0, 10.0), mats["neighbor_stucco"], bevel=0.01)
-        _box(col, "Neighbor_East_Parapet", (x1 + 6.0, 0.5 * (y0 + y1), 10.5), (12.1, y1 - y0 + 0.1, 0.70), mats["concrete_trim"], bevel=0.01)
-
-    # Distant dark street-block silhouettes enclosing left, back, and right horizons (NO floating island!)
-    if frustum.query_box("Distant_WestBlock", (-18.0, 3.0, 0.15), (-6.2, 24.0, 15.0)):
-        _box(col, "Distant_West_Body", (-11.5, 13.5, 7.2), (10.5, 20.5, 14.2), mats["distant_facade"], bevel=0.01)
-        _box(col, "Distant_West_Parapet", (-11.5, 13.5, 14.7), (10.7, 20.7, 0.85), mats["concrete_trim"], bevel=0.01)
-        for idx_w, (wy, wz) in enumerate([(7.5, 5.4), (11.0, 5.4), (7.5, 8.5), (11.0, 8.5)]):
-            _box(col, f"DistantWin_Frame_{idx_w}", (-6.32, wy, wz), (0.14, 1.30, 1.40), mats["anodized_alu"], bevel=0.002)
-            _box(col, f"DistantWin_Room_{idx_w}", (-6.85, wy, wz), (0.95, 1.24, 1.34), mats["res_room_wall"], bevel=0.0)
-            g = _box(col, f"DistantWin_Glass_{idx_w}", (-6.30, wy, wz), (0.01, 1.20, 1.30), mats["residential_glass"], bevel=0.0)
-            g["is_window_glass"] = True
-            if idx_w == 2:
-                res_light_sockets.append(("Distant_ForgottenLight", (-6.75, wy, wz + 0.15)))
-
-    # Far misty skyline blocks along North Side Street & East Front Street (strictly dark, non-emissive)
-    if frustum.query_box("Distant_NorthSkyline", (-16.0, 22.0, 0.0), (16.0, 42.0, 18.0)):
-        _box(col, "Distant_NorthBlock_R", (9.0, 29.0, 8.5), (12.0, 12.0, 17.0), mats["distant_facade"], bevel=0.0)
-        _box(col, "Distant_NorthBlock_L", (-10.0, 31.0, 7.0), (12.0, 12.0, 14.0), mats["distant_facade"], bevel=0.0)
-    if frustum.query_box("Distant_EastSkyline", (26.0, 2.5, 0.0), (42.0, 18.0, 16.0)):
-        _box(col, "Distant_EastBlock_1", (32.5, 8.5, 6.8), (12.0, 11.0, 13.6), mats["distant_facade"], bevel=0.0)
-        _box(col, "Distant_EastBlock_2", (36.0, -9.0, 5.5), (10.0, 8.0, 11.0), mats["distant_facade"], bevel=0.0)
-    if frustum.query_box("Distant_FarLeftBlock", (-32.0, -2.0, 0.0), (-16.0, 18.0, 14.0)):
-        _box(col, "Distant_FarLeft_Body", (-24.0, 8.0, 6.0), (14.0, 18.0, 12.0), mats["distant_facade"], bevel=0.0)
+    res_light_sockets.append(("Distant_ForgottenLight", (-6.75, 8.8, 8.55)))
 
     return col, res_light_sockets
