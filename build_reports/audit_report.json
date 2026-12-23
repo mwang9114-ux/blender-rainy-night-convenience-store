@@ -1,0 +1,148 @@
+{
+  "overall_pass": true,
+  "checks": {
+    "ground_layer_offsets": {
+      "pass": true,
+      "asphalt_to_crosswalk_mm": 1.5,
+      "crosswalk_to_road_puddle_mm": 1.5,
+      "sidewalk_to_sidewalk_puddle_mm": 1.5
+    },
+    "poster_zero_wall_penetration": {
+      "pass": true,
+      "poster_count": 11,
+      "min_clearance_all_mm": 4.06,
+      "details": [
+        {
+          "name": "Poster_Side_01_Laundry",
+          "min_clearance_mm": 4.06,
+          "max_curl_mm": 29.2,
+          "pass": true
+        },
+        {
+          "name": "Poster_Side_02_Oden",
+          "min_clearance_mm": 7.0,
+          "max_curl_mm": 37.21,
+          "pass": true
+        },
+        {
+          "name": "Poster_Side_03_Rent",
+          "min_clearance_mm": 10.02,
+          "max_curl_mm": 38.29,
+          "pass": true
+        },
+        {
+          "name": "Poster_Side_04_Coffee",
+          "min_clearance_mm": 4.06,
+          "max_curl_mm": 30.2,
+          "pass": true
+        },
+        {
+          "name": "Poster_Side_05_Locksmith",
+          "min_clearance_mm": 10.02,
+          "max_curl_mm": 30.29,
+          "pass": true
+        },
+        {
+          "name": "Poster_Side_06_Hiring",
+          "min_clearance_mm": 7.0,
+          "max_curl_mm": 29.21,
+          "pass": true
+        },
+        {
+          "name": "Poster_FrontCol0_Oden",
+          "min_clearance_mm": 4.06,
+          "max_curl_mm": 23.2,
+          "pass": true
+        },
+        {
+          "name": "Poster_FrontCol0_Locksmith",
+          "min_clearance_mm": 7.0,
+          "max_curl_mm": 23.21,
+          "pass": true
+        },
+        {
+          "name": "Poster_FrontCol1_Coffee",
+          "min_clearance_mm": 4.06,
+          "max_curl_mm": 21.2,
+          "pass": true
+        },
+        {
+          "name": "Poster_FrontCol1_Hiring",
+          "min_clearance_mm": 7.0,
+          "max_curl_mm": 24.21,
+          "pass": true
+        },
+        {
+          "name": "Poster_FrontCol2_Rent",
+          "min_clearance_mm": 4.06,
+          "max_curl_mm": 23.2,
+          "pass": true
+        }
+      ]
+    },
+    "true_glass_and_water": {
+      "pass": true,
+      "true_glass_panes_count": 39,
+      "puddle_water_transparent": true
+    },
+    "window_floor_alignment": {
+      "pass": true,
+      "upper_floors_checked": 2,
+      "sills_by_floor": {
+        "3.95": [
+          4.85,
+          4.85,
+          4.85,
+          4.85,
+          4.85
+        ],
+        "6.85": [
+          7.75,
+          7.75,
+          7.75,
+          7.75,
+          7.75
+        ]
+      }
+    },
+    "crosswalk_multiscale_hard_threshold": {
+      "pass": true,
+      "hard_threshold_math_nodes": 2,
+      "multiscale_procedural_nodes": 4
+    },
+    "store_interior_completeness": {
+      "pass": true,
+      "stocked_merchandise_items": 946
+    },
+    "non_periodic_independent_light_faults": {
+      "pass": true,
+      "max_autocorrelation_lags_3_45": {
+        "fascia_lightbox": 0.28,
+        "blade_lightbox": 0.35,
+        "interior_tube_0": 0.263
+      },
+      "pairwise_cross_correlation": {
+        "fascia_lightbox_vs_blade_lightbox": 0.004,
+        "fascia_lightbox_vs_interior_tube_0": 0.081,
+        "blade_lightbox_vs_interior_tube_0": 0.123
+      }
+    },
+    "frustum_first_detail_allocation": {
+      "pass": true,
+      "frames_analyzed": 120,
+      "zones_built": 107,
+      "zones_culled_out_of_view": 5
+    }
+  },
+  "render_audit_hero": {
+    "image": "hero_fpv_frame024.png",
+    "dead_black_pct_le_2": 0.419,
+    "near_black_pct_le_8": 3.464,
+    "clipped_white_pct_ge_250": 0.014,
+    "mean_luma_0_255": 44.83,
+    "p5_luma": 7.72,
+    "p95_luma": 100.38,
+    "pass_no_dead_black": true,
+    "pass_restrained_highlights": true
+  }
+}
